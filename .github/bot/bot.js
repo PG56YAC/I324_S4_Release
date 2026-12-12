@@ -62,6 +62,8 @@ const versionSup = (a, b) => {
 };
 
 const OK = { ok: true };
+// Réponse fausse : la citer, puis dire l'écart (sans donner la bonne réponse)
+const cite = (q, v) => `\`${q}\` : vous avez écrit « ${String(v || '').trim()} ». `;
 const MISSIONS = [
     {
         titre: 'Votre propre dépôt',
@@ -69,7 +71,7 @@ const MISSIONS = [
         verifier: async () => {
             const r = reponses();
             if (!r) return { ok: false, aide: `Le fichier \`reponses/${pseudo}.md\` est introuvable sur \`main\`.` };
-            if (normaliser(r.q1 || '') !== normaliser(IMAGE)) return { ok: false, aide: '`q1` : le nom complet de votre image, en minuscules, comme indiqué dans le README.' };
+            if (normaliser(r.q1 || '') !== normaliser(IMAGE)) return { ok: false, aide: cite('q1', r.q1) + ((r.q1 || '').trim().toLowerCase() === IMAGE && (r.q1 || '').trim() !== IMAGE ? 'Le registre n\'accepte que des minuscules. ' : !/^ghcr\.io\//.test((r.q1 || '').trim()) ? 'Il manque l\'adresse du registre au début. ' : /:/.test((r.q1 || '').trim()) ? 'Sans étiquette (rien après « : »). ' : '') + 'Le nom complet de votre image, en minuscules, comme indiqué dans le README.' };
             return OK;
         },
         bilan: () => [
@@ -161,9 +163,9 @@ const MISSIONS = [
             const l = await imageDe('latest');
             if (!l || !l.tags.includes('1.1.0')) return { ok: false, aide: '`latest` devrait maintenant être la `1.1.0`.' };
             const q = normaliser((reponses() || {}).q2 || '');
-            if (!q.startsWith('docker run')) return { ok: false, aide: '`q2` : une commande `docker run`.' };
-            if (!q.includes(`${IMAGE}:1.0`)) return { ok: false, aide: '`q2` : quelle étiquette désigne la version précédente, sans risque qu\'elle bouge ?' };
-            if (!/-p 3000:3000/.test(q)) return { ok: false, aide: '`q2` : il manque la redirection du port.' };
+            if (!q.startsWith('docker run')) return { ok: false, aide: cite('q2', (reponses() || {}).q2) + (q.startsWith('docker pull') ? '`docker pull` télécharge l\'image sans la lancer. ' : '') + 'Une commande `docker run`.' };
+            if (!q.includes(`${IMAGE}:1.0`)) return { ok: false, aide: cite('q2', (reponses() || {}).q2) + (/:latest\b|i324_s4_release( |$)/.test(q) ? '`latest` (ou pas d\'étiquette) désigne la version cassée. ' : '') + 'Quelle étiquette désigne la version précédente, sans risque qu\'elle bouge ?' };
+            if (!/-p 3000:3000/.test(q)) return { ok: false, aide: cite('q2', (reponses() || {}).q2) + 'Il manque la redirection du port.' };
             return OK;
         },
         bilan: () => [
@@ -201,7 +203,7 @@ const MISSIONS = [
         ],
         verifier: async () => {
             if (!workflows().some((w) => /secrets\.MESSAGE_SECRET/.test(w.t))) return { ok: false, aide: 'Aucun workflow de `main` n\'utilise `secrets.MESSAGE_SECRET`.' };
-            if ((((reponses() || {}).q3) || '').trim() !== '***') return { ok: false, aide: '`q3` : recopiez exactement ce que le journal affiche à la place du secret.' };
+            if ((((reponses() || {}).q3) || '').trim() !== '***') return { ok: false, aide: cite('q3', (reponses() || {}).q3) + (/masked/i.test((reponses() || {}).q3 || '') ? '[MASKED], c\'est ce qu\'affiche GitLab. Ici, c\'est GitHub. ' : /^\*+$/.test(((reponses() || {}).q3 || '').trim()) ? 'Comptez les étoiles. ' : '') + 'Recopiez exactement ce que le journal affiche à la place du secret.' };
             return OK;
         },
         bilan: () => [
